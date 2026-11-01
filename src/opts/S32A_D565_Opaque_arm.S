@@ -256,6 +256,21 @@ blit_less_than_16_left:
     mov     r9,  #0x20
     mov     r10, #0xFF
 
+#if __ARM_ARCH__ < 6 && !defined(__ARM_NEON__)
+    // RGB565 rows may start at 2 mod 4. Consume one halfword first so
+    // the paired-pixel LDR/STR loop never makes an unaligned ARMv5 access.
+    cmp     r2, #0
+    ble     blit_arm5_return
+    tst     r0, #2
+    beq     blit_arm5_aligned
+    ldr     r4, [r1], #4
+    ldrh    r3, [r0]
+    pixel   r3, r4, r12, 0
+    strh    r12, [r0], #2
+    sub     r2, r2, #1
+blit_arm5_aligned:
+#endif
+
 #if __ARM_ARCH__ == 7 || defined(__ARM_NEON__)
     adds    r2, r2, #14
 #else
@@ -321,5 +336,8 @@ blit_less_than_16_left:
     ldrh    r3, [r0]
     pixel   r3, r4, r12, 0
     strh    r12, [r0], #2
+#if __ARM_ARCH__ < 6 && !defined(__ARM_NEON__)
+blit_arm5_return:
+#endif
     ldmfd   sp!, {r4-r10, lr}        // return
     bx      lr
